@@ -202,13 +202,16 @@ ol.events .n-sent{margin-left:5px}
   .right{grid-template-columns:minmax(280px,340px) minmax(0,1fr)}
 }
 @media (max-width:1000px){
-  .detail-col{max-height:calc(100vh - 90px);top:0}
+  .detail-col{display:none}
+  .theme-inline{display:block;margin:4px 0 10px;padding:10px 12px 8px;background:#0d141f;border:1px solid var(--line2);border-radius:10px;max-height:calc(100vh - 150px);overflow-y:auto;box-shadow:0 0 0 1px rgba(77,163,255,.10) inset}
+  .theme-inline .d-head h2{font-size:17px}
   .events-scroll{max-height:240px}
   .subs-scroll{max-height:360px}
   .left{grid-template-columns:1fr}
   #news-card,#global-card,#ann-card,#hot-card,#ladder-card{grid-column:1;grid-row:auto}
   .right{grid-template-columns:1fr}
 }
+@media (min-width:1001px){ .theme-inline{display:none} }
 </style>
 </head>
 <body>
@@ -464,16 +467,40 @@ window.__PREMARKET__ = {"for_date":"2026-12-18","hot_date":"2026-12-18","hot_lab
       '热度＝同花顺热榜热度按标签均摊后按题材汇总（自算）· 涨幅＝概念板块涨幅；无板块的题材用热榜成分股均涨幅<br>' +
       '点击题材看 驱动事件 / 昨日热点股票 / 关联个股';
   }
+  function isNarrow() { try { return window.matchMedia('(max-width: 1000px)').matches; } catch (e) { return false; } }
+  function collapseInline() {
+    var olds = document.querySelectorAll('.theme-inline');
+    for (var k = 0; k < olds.length; k++) olds[k].parentNode.removeChild(olds[k]);
+  }
+  function expandInline(i) {
+    collapseInline();
+    var row = document.querySelector('#theme-list .theme-row[data-i="' + i + '"]');
+    if (!row) return;
+    var div = document.createElement('div');
+    div.className = 'theme-inline';
+    div.innerHTML = detailHtmlFor((D.themes || [])[i]);
+    row.parentNode.insertBefore(div, row.nextSibling);
+  }
   $('#theme-list').addEventListener('click', function (e) {
     var row = e.target.closest('.theme-row'); if (!row) return;
-    curTheme = +row.dataset.i;
+    var i = +row.dataset.i;
+    if (isNarrow()) {
+      // 手机：点题材 → 在它下面展开详情（再点一次收起）；而不是去下面的详情栏
+      var nx = row.nextElementSibling;
+      var isOpen = nx && nx.classList && nx.classList.contains('theme-inline');
+      if (isOpen && i === curTheme) { collapseInline(); return; }
+      curTheme = i;
+      try { history.replaceState(null, '', '#t' + curTheme); } catch (err) {}
+      renderThemes(); expandInline(curTheme);
+      return;
+    }
+    curTheme = i;
     try { history.replaceState(null, '', '#t' + curTheme); } catch (err) {}
     renderThemes(); renderDetail();
   });
 
-  function renderDetail() {
-    var t = (D.themes || [])[curTheme];
-    if (!t) { $('#detail').innerHTML = '<div class="empty">暂无</div>'; return; }
+  function detailHtmlFor(t) {
+    if (!t) return '<div class="empty">暂无</div>';
     var evs = (t.events || []).slice(0, 6);
     var html = '<div class="d-head"><h2>' + esc(t.name) + '</h2>' +
       '<span class="d-pct ' + clsPct(t.pct) + '">' + fmtPct(t.pct) + '</span>' +
@@ -527,7 +554,11 @@ window.__PREMARKET__ = {"for_date":"2026-12-18","hot_date":"2026-12-18","hot_lab
     } else {
       html += '<div class="empty">暂无</div>';
     }
-    $('#detail').innerHTML = html;
+    return html;
+  }
+
+  function renderDetail() {
+    $('#detail').innerHTML = detailHtmlFor((D.themes || [])[curTheme]);
   }
 
   function stockItemHtml(s) {
@@ -575,6 +606,7 @@ window.__PREMARKET__ = {"for_date":"2026-12-18","hot_date":"2026-12-18","hot_lab
 
   renderNews(); renderAnn(); renderGlobal(); renderHot(); renderLadder();
   renderThemes(); renderDetail(); renderTicker();
+  try { if (isNarrow() && /#t\d+/.test(location.hash || '')) expandInline(curTheme); } catch (err) {}
 
   /* ---- 自动刷新：每 60 秒重载一次（带时间戳绕缓存；保留 #t 选中题材与滚动位置） ---- */
   try {
