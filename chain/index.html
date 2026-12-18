@@ -33,6 +33,20 @@ a:hover{text-decoration:underline;color:#fff}
 .top-right{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap;justify-content:flex-end}
 .nav-link{color:var(--gold);border:1px solid rgba(245,185,66,.35);padding:1px 8px;border-radius:6px;white-space:nowrap}
 .warn{color:#ffb84d;background:rgba(255,184,77,.1);border:1px solid rgba(255,184,77,.3);padding:1px 8px;border-radius:6px}
+.search-wrap{position:relative;flex:1 1 240px;max-width:460px;min-width:170px}
+.search-input{width:100%;background:#0f1622;border:1px solid var(--line2);color:var(--text);border-radius:8px;padding:5px 10px;font-size:12.5px;font-family:inherit;outline:none}
+.search-input:focus{border-color:var(--gold)}
+.search-input::placeholder{color:var(--dim)}
+.search-results{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:#0d141f;border:1px solid var(--line2);border-radius:10px;max-height:70vh;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.55);padding:4px}
+.search-results.on{display:block}
+.sr-group{color:var(--dim);font-size:10.5px;padding:3px 6px 2px;letter-spacing:.5px}
+.sr-item{display:flex;align-items:baseline;gap:6px;padding:4px 7px;border-radius:6px;cursor:pointer;font-size:12px}
+.sr-item:hover{background:#16243a}
+.sr-name{font-weight:700;white-space:nowrap}
+.sr-code{color:var(--dim);font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
+.sr-path{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.sr-pct{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.sr-empty{color:var(--dim);font-size:12px;padding:6px 8px}
 
 .wrap{display:grid;grid-template-columns:minmax(270px,330px) minmax(0,1fr);gap:10px;
   padding:10px 12px 46px;max-width:2400px;margin:0 auto}
@@ -181,6 +195,7 @@ details.lk-disc summary{cursor:pointer}
   .top{flex-wrap:wrap;gap:6px 10px}
   .brand{gap:5px 10px}
   .top-right{width:100%;justify-content:flex-start}
+  .search-wrap{flex-basis:100%;max-width:none}
   #cnt-meta{display:none}
   .wrap{grid-template-columns:1fr}
   .chains-col{position:static}
@@ -203,6 +218,10 @@ details.lk-disc summary{cursor:pointer}
     <span class="meta">数据日 <b id="trade-date"></b></span>
     <span class="meta">生成 <b id="gen-at"></b></span>
     <span class="meta" id="cnt-meta"></span>
+  </div>
+  <div class="search-wrap">
+    <input id="search-input" class="search-input" type="search" placeholder="搜 股票 / 代码 / 环节 / 概念（如 中际旭创、CPO、电子布）" autocomplete="off" aria-label="搜索"/>
+    <div id="search-results" class="search-results"></div>
   </div>
   <div class="top-right" id="top-right">
     <a class="nav-link" href="../">← 盘前题材</a>
@@ -418,7 +437,7 @@ window.__CHAINLIB__ = {"schema":1,"trade_date":"2026-12-18","generated_at":"2026
       }
       seg.links.forEach(function (link, li) {
         var openAttr = (li === 0) ? ' open' : '';
-        h += '<details class="link-card"' + openAttr + '>' +
+        h += '<details class="link-card" data-lid="' + esc(link.id || '') + '"' + openAttr + '>' +
           '<summary class="lk-sum">' +
             '<span class="lk-name">' + esc(link.name) + '</span>' +
             (link.sub ? '<span class="lk-sub">' + esc(link.sub) + '</span>' : '') +
@@ -702,6 +721,147 @@ window.__CHAINLIB__ = {"schema":1,"trade_date":"2026-12-18","generated_at":"2026
       }
     } catch (err) {}
   }
+
+  /* ---------- 搜索：股票 / 代码 / 概念 / 环节 / 产业链 ---------- */
+  var PLACE = {};
+  CHAINS.forEach(function (ch) {
+    ch.legs.forEach(function (e) {
+      (e.leg.segments || []).forEach(function (seg) {
+        (seg.links || []).forEach(function (lk) {
+          ['龙头', '中军', '情绪', '标的'].forEach(function (t) {
+            (lk.roles[t] || []).forEach(function (r) {
+              var c = r.code;
+              if (!PLACE[c]) PLACE[c] = [];
+              PLACE[c].push({ li: e.idx, linkName: lk.name, tier: t });
+            });
+          });
+        });
+      });
+    });
+  });
+  var $sinput = $('#search-input'), $sres = $('#search-results');
+  function searchAll(q) {
+    q = (q || '').trim().toLowerCase();
+    if (!q) return null;
+    var parts = q.split(/\s+/).filter(Boolean);
+    function hit(s) { s = String(s || '').toLowerCase(); return parts.every(function (p) { return s.indexOf(p) >= 0; }); }
+    var legs = LEGS.filter(function (x) {
+      return hit(x.chain.name + ' ' + x.leg.name) || hit(x.leg.thesis) || hit((x.leg.keywords || []).join(' '));
+    }).slice(0, 5);
+    var links = [];
+    CHAINS.forEach(function (ch) {
+      ch.legs.forEach(function (e) {
+        (e.leg.segments || []).forEach(function (seg) {
+          (seg.links || []).forEach(function (lk) {
+            if (hit(lk.name) || hit(lk.sub) || hit(lk.essence)) links.push({ li: e.idx, lk: lk, chainName: ch.name, legName: e.leg.name });
+          });
+        });
+      });
+    });
+    links = links.slice(0, 8);
+    var scored = [];
+    Object.keys(D.stocks).forEach(function (code) {
+      var s = D.stocks[code];
+      var nm = String(s.name || '').toLowerCase();
+      var sc = 0, ok = true;
+      parts.forEach(function (p) {
+        var v = 0;
+        if (nm === p) v = 100; else if (nm.indexOf(p) >= 0) v = 50;
+        if (code.indexOf(p) === 0) v = Math.max(v, 40); else if (code.indexOf(p) >= 0) v = Math.max(v, 20);
+        if (!v && (s.concepts || []).some(function (c) { return String(c).toLowerCase().indexOf(p) >= 0; })) v = 10;
+        if (!v && String(s.main || '').toLowerCase().indexOf(p) >= 0) v = 5;
+        if (!v && String(s.positioning || '').toLowerCase().indexOf(p) >= 0) v = 5;
+        if (!v) ok = false;
+        sc += v;
+      });
+      if (ok && sc > 0) scored.push({ code: code, s: s, sc: sc });
+    });
+    scored.sort(function (a, b) { return b.sc - a.sc; });
+    return { legs: legs, links: links, stocks: scored.slice(0, 12) };
+  }
+  function renderSearch() {
+    var q = $sinput.value;
+    var r = searchAll(q);
+    if (!r) { $sres.classList.remove('on'); $sres.innerHTML = ''; return; }
+    var html = '';
+    if (r.stocks.length) {
+      html += '<div class="sr-group">股票（' + r.stocks.length + '）</div>';
+      r.stocks.forEach(function (x) {
+        var code = x.code, s = x.s, p = (PLACE[code] || [])[0] || {};
+        var qd = s.quote || {};
+        var pth = (p.li != null && LEGS[p.li]) ? (LEGS[p.li].chain.name + ' · ' + LEGS[p.li].leg.name + (p.linkName ? ' · ' + p.linkName : '')) : '';
+        html += '<div class="sr-item" data-kind="stock" data-code="' + esc(code) + '" data-li="' + (p.li != null ? p.li : 0) + '">' +
+          '<span class="sr-name">' + esc(s.name) + '</span>' +
+          '<span class="sr-code">' + esc(code) + '</span>' +
+          '<span class="sr-path">' + esc(pth) + '</span>' +
+          '<span class="sr-pct ' + clsPct(qd.pct) + '">' + fmtPct(qd.pct) + '</span></div>';
+      });
+    }
+    if (r.links.length) {
+      html += '<div class="sr-group">环节</div>';
+      r.links.forEach(function (x) {
+        html += '<div class="sr-item" data-kind="link" data-li="' + x.li + '" data-lid="' + esc(x.lk.id) + '">' +
+          '<span class="sr-name">' + esc(x.lk.name) + '</span>' +
+          '<span class="sr-path">' + esc(x.chainName + ' · ' + x.legName + (x.lk.sub ? ' · ' + x.lk.sub : '')) + '</span>' +
+          '<span class="sr-pct ' + clsPct(x.lk.pct) + '">' + fmtPct(x.lk.pct) + '</span></div>';
+      });
+    }
+    if (r.legs.length) {
+      html += '<div class="sr-group">产业链</div>';
+      r.legs.forEach(function (x) {
+        html += '<div class="sr-item" data-kind="leg" data-li="' + x.idx + '">' +
+          '<span class="sr-name">' + esc(x.chain.name + ' · ' + x.leg.name) + '</span>' +
+          '<span class="sr-path">' + esc(x.leg.thesis || '') + '</span>' +
+          '<span class="sr-pct ' + clsPct(x.leg.pct) + '">' + fmtPct(x.leg.pct) + '</span></div>';
+      });
+    }
+    if (!html) html = '<div class="sr-empty">没找到：' + esc(q) + '</div>';
+    $sres.innerHTML = html;
+    $sres.classList.add('on');
+  }
+  function searchGoto(li, code, lid) {
+    li = Math.max(0, Math.min(+li || 0, LEGS.length - 1));
+    cur = li;
+    chainOpen[LEGS[cur].gi] = true;
+    try { history.replaceState(null, '', '#c' + cur + (code ? '.' + code : '')); } catch (err) {}
+    renderList();
+    if (isNarrow()) expandInline(cur); else renderDetail();
+    var root = document;
+    if (isNarrow()) root = document.querySelector('.chain-inline') || document;
+    if (code) {
+      var el = root.querySelector('.stock-item[data-code="' + code + '"]');
+      if (el) {
+        el.classList.add('open');
+        var p = el.parentElement ? el.parentElement.closest('details') : null;
+        while (p) { p.open = true; p = p.parentElement ? p.parentElement.closest('details') : null; }
+        try { el.scrollIntoView({ block: 'start' }); } catch (e2) {}
+      }
+    } else if (lid) {
+      var d = root.querySelector('details.link-card[data-lid="' + lid + '"]');
+      if (d) { d.open = true; try { d.scrollIntoView({ block: 'start' }); } catch (e2) {} }
+    } else {
+      var top = root.querySelector('.d-head');
+      if (top) { try { top.scrollIntoView({ block: 'start' }); } catch (e2) {} }
+    }
+    $sres.classList.remove('on');
+    $sinput.value = '';
+  }
+  $sinput.addEventListener('input', renderSearch);
+  $sinput.addEventListener('focus', function () { if ($sinput.value.trim()) renderSearch(); });
+  $sinput.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { $sres.classList.remove('on'); $sinput.blur(); }
+    if (e.key === 'Enter') {
+      var first = $sres.querySelector('.sr-item');
+      if (first) searchGoto(first.dataset.li, first.dataset.kind === 'stock' ? first.dataset.code : '', first.dataset.kind === 'link' ? first.dataset.lid : '');
+    }
+  });
+  $sres.addEventListener('click', function (e) {
+    var it = e.target.closest('.sr-item'); if (!it) return;
+    searchGoto(it.dataset.li, it.dataset.kind === 'stock' ? it.dataset.code : '', it.dataset.kind === 'link' ? it.dataset.lid : '');
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.search-wrap')) $sres.classList.remove('on');
+  });
 
   renderList(); renderDetail(); renderTicker();
   try {
