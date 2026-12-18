@@ -150,6 +150,8 @@ table.ladder td.cnt{font-size:16px;font-weight:800;color:var(--gold);font-varian
 .d-meta b{color:var(--text)}
 .d-sec{margin-top:12px;padding-top:8px;border-top:1px solid var(--line);font-size:12.5px;font-weight:700;color:#c9d6e8;letter-spacing:.5px}
 .d-sec::before{content:"▍";color:var(--gold);margin-right:4px}
+.events-scroll{max-height:272px;overflow-y:auto;padding-right:6px}
+.events-scroll::-webkit-scrollbar{width:5px}
 ol.events{margin:5px 0 0;padding-left:19px;display:flex;flex-direction:column;gap:5px}
 ol.events li{font-size:12.5px;line-height:1.55;color:#d3dcea}
 ol.events li::marker{color:var(--gold);font-weight:700}
@@ -197,6 +199,7 @@ ol.events .n-sent{margin-left:5px}
   .right{grid-template-columns:minmax(280px,340px) minmax(0,1fr)}
 }
 @media (max-width:1000px){
+  .events-scroll{max-height:300px}
   .left{grid-template-columns:1fr}
   #news-card,#global-card,#ann-card,#hot-card,#ladder-card{grid-column:1;grid-row:auto}
   .right{grid-template-columns:1fr}
@@ -480,15 +483,15 @@ window.__PREMARKET__ = {"for_date":"2026-12-18","hot_date":"2026-12-18","hot_lab
         (t.flow > 0 ? '+' : '') + Number(t.flow).toFixed(2) + '亿</b></span>' : '') +
       '</div>';
 
-    html += '<div class="d-sec">驱动事件</div>';
-    html += evs.length ? '<ol class="events">' + evs.map(function (ev) {
+    html += '<div class="d-sec">驱动事件 <span style="font-weight:400;font-size:11px;color:var(--dim)">（可上下滑动看更多）</span></div>';
+    html += evs.length ? '<div class="events-scroll"><ol class="events">' + evs.map(function (ev) {
       var txt = ev.url
         ? '<a href="' + esc(ev.url) + '" target="_blank" rel="noreferrer">' + esc(ev.text) + '</a>'
         : esc(ev.text);
       var sent = (ev.sent === '利好' || ev.sent === '利空')
         ? '<span class="n-sent ' + sentCls(ev.sent) + '">' + ev.sent + '</span>' : '';
       return '<li>' + txt + sent + '<span class="ev-src">' + esc(ev.src || '') + '</span></li>';
-    }).join('') + '</ol>' : '<div class="empty">暂无 — 今天没有抓到这条题材的直接消息</div>';
+    }).join('') + '</ol></div>' : '<div class="empty">暂无 — 今天没有抓到这条题材的直接消息</div>';
 
     if (t.zt_stocks && t.zt_stocks.length) {
       html += '<div class="d-sec">' + HL + '热点股票（涨停）</div><div class="zt-tags">' +
