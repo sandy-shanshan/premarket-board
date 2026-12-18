@@ -142,7 +142,7 @@ table.ladder td.cnt{font-size:16px;font-weight:800;color:var(--gold);font-varian
 .t-n{flex:none;color:var(--dim);white-space:nowrap}
 .themes-foot{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);color:var(--dim);font-size:11px;line-height:1.5}
 
-.detail-col{min-height:420px}
+.detail-col{min-height:420px;max-height:calc(100vh - 110px);overflow-y:auto;position:sticky;top:56px;padding-right:6px}
 .d-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:2px}
 .d-head h2{margin:0;font-size:19px;letter-spacing:.5px}
 .d-pct{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -150,7 +150,7 @@ table.ladder td.cnt{font-size:16px;font-weight:800;color:var(--gold);font-varian
 .d-meta b{color:var(--text)}
 .d-sec{margin-top:12px;padding-top:8px;border-top:1px solid var(--line);font-size:12.5px;font-weight:700;color:#c9d6e8;letter-spacing:.5px}
 .d-sec::before{content:"▍";color:var(--gold);margin-right:4px}
-.events-scroll{max-height:272px;overflow-y:auto;padding-right:6px}
+.events-scroll{padding-right:2px}
 .events-scroll::-webkit-scrollbar{width:5px}
 ol.events{margin:5px 0 0;padding-left:19px;display:flex;flex-direction:column;gap:5px}
 ol.events li{font-size:12.5px;line-height:1.55;color:#d3dcea}
@@ -178,7 +178,7 @@ ol.events .n-sent{margin-left:5px}
 .subg-h{display:flex;align-items:baseline;gap:6px;padding:3px 2px 2px;border-bottom:1px solid var(--line2)}
 .subg-name{font-weight:700;font-size:12.5px;color:#9fd0ff;letter-spacing:.3px}
 .subg-n{color:var(--dim);font-size:11px}
-.subg .stock-list{max-height:264px;overflow-y:auto;margin-top:0;padding-right:2px}
+.subg .stock-list{max-height:none;overflow:visible;margin-top:0}
 .subg .stock-list::-webkit-scrollbar{width:5px}
 .s-name{font-weight:600;font-size:12.5px}
 .s-code{color:var(--dim);font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
@@ -200,7 +200,7 @@ ol.events .n-sent{margin-left:5px}
   .right{grid-template-columns:minmax(280px,340px) minmax(0,1fr)}
 }
 @media (max-width:1000px){
-  .events-scroll{max-height:300px}
+  .detail-col{max-height:calc(100vh - 90px);top:0}
   .left{grid-template-columns:1fr}
   #news-card,#global-card,#ann-card,#hot-card,#ladder-card{grid-column:1;grid-row:auto}
   .right{grid-template-columns:1fr}
@@ -484,7 +484,7 @@ window.__PREMARKET__ = {"for_date":"2026-12-18","hot_date":"2026-12-18","hot_lab
         (t.flow > 0 ? '+' : '') + Number(t.flow).toFixed(2) + '亿</b></span>' : '') +
       '</div>';
 
-    html += '<div class="d-sec">驱动事件 <span style="font-weight:400;font-size:11px;color:var(--dim)">（可上下滑动看更多）</span></div>';
+    html += '<div class="d-sec">驱动事件</div>';
     html += evs.length ? '<div class="events-scroll"><ol class="events">' + evs.map(function (ev) {
       var txt = ev.url
         ? '<a href="' + esc(ev.url) + '" target="_blank" rel="noreferrer">' + esc(ev.text) + '</a>'
@@ -506,7 +506,7 @@ window.__PREMARKET__ = {"for_date":"2026-12-18","hot_date":"2026-12-18","hot_lab
     if (subs.length && t.stocks && t.stocks.length) {
       var byName = {};
       t.stocks.forEach(function (s) { byName[s.name] = s; });
-      html += '<div class="d-sec">细分 → 个股 <span style="font-weight:400;font-size:11px;color:var(--dim)">（按主营归类 · 每组可上下滑动 · 点个股展开小档案：均线 / 位置 / 市值 / 主营 / 催化 / 安全等级）</span></div><div class="subs-groups">';
+      html += '<div class="d-sec">细分 → 个股 <span style="font-weight:400;font-size:11px;color:var(--dim)">（按主营归类 · 点个股展开小档案：均线 / 位置 / 市值 / 主营 / 催化 / 安全等级）</span></div><div class="subs-groups">';
       subs.forEach(function (sb) {
         var arr = (sb.stocks || []).map(function (n) { return byName[n]; }).filter(Boolean);
         if (!arr.length) return;
