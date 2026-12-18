@@ -171,10 +171,12 @@ ol.events .n-sent{margin-left:5px}
 .stock-item.open .stock-more{display:block}
 .sm-row .k{color:var(--dim);margin-right:4px}
 .s-pos{font-size:10.5px;color:#8fb4d9;background:rgba(77,163,255,.12);padding:0 4px;border-radius:3px;white-space:nowrap}
-.subs-list{margin-top:4px;font-size:12px;display:flex;flex-direction:column;gap:3px}
-.sub-line{display:flex;gap:8px;line-height:1.55;color:#c6d2e3}
-.sub-k{flex:none;color:#9fb3cf;font-weight:700;white-space:nowrap}
-.sub-k em{font-style:normal;color:var(--dim);font-size:10.5px;font-weight:400}
+.subs-groups{margin-top:2px}
+.subg{margin-bottom:7px}
+.subg-h{display:flex;align-items:baseline;gap:6px;padding:3px 2px 2px;border-bottom:1px solid var(--line2)}
+.subg-name{font-weight:700;font-size:12.5px;color:#9fd0ff;letter-spacing:.3px}
+.subg-n{color:var(--dim);font-size:11px}
+.subg .stock-list{max-height:none;overflow:visible;margin-top:0}
 .s-name{font-weight:600;font-size:12.5px}
 .s-code{color:var(--dim);font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
 .s-tag{font-size:10.5px;color:#ffd166;background:rgba(245,185,66,.12);padding:0 4px;border-radius:3px;white-space:nowrap}
@@ -496,35 +498,49 @@ window.__PREMARKET__ = {"for_date":"2026-12-18","hot_date":"2026-12-18","hot_lab
         }).join('') + '</div>';
     }
 
-    if (t.subs && t.subs.length) {
-      html += '<div class="d-sec">细分 <span style="font-weight:400;font-size:11px;color:var(--dim)">（按主营归类：题材 → 细分 → 个股）</span></div><div class="subs-list">' +
-        t.subs.map(function (sb) {
-          return '<div class="sub-line"><span class="sub-k">' + esc(sb.name) + ' <em>' + sb.n + '</em></span><span>' + esc((sb.stocks || []).join(' · ')) + '</span></div>';
-        }).join('') + '</div>';
+    var subs = t.subs || [];
+    if (subs.length && t.stocks && t.stocks.length) {
+      var byName = {};
+      t.stocks.forEach(function (s) { byName[s.name] = s; });
+      html += '<div class="d-sec">细分 → 个股 <span style="font-weight:400;font-size:11px;color:var(--dim)">（按主营归类 · 点个股展开小档案：均线 / 位置 / 市值 / 主营 / 催化 / 安全等级）</span></div><div class="subs-groups">';
+      subs.forEach(function (sb) {
+        var arr = (sb.stocks || []).map(function (n) { return byName[n]; }).filter(Boolean);
+        if (!arr.length) return;
+        arr.sort(function (a, b) {
+          if ((a.zt ? 0 : 1) !== (b.zt ? 0 : 1)) return (a.zt ? 0 : 1) - (b.zt ? 0 : 1);
+          var d = (b.lbc || 0) - (a.lbc || 0); if (d) return d;
+          return (b.pct || 0) - (a.pct || 0);
+        });
+        html += '<div class="subg"><div class="subg-h"><span class="subg-name">' + esc(sb.name) + '</span><span class="subg-n">' + arr.length + ' 只</span></div><div class="stock-list">' + arr.map(stockItemHtml).join('') + '</div></div>';
+      });
+      html += '</div>';
+    } else if (t.stocks && t.stocks.length) {
+      html += '<div class="d-sec">关联个股 <span style="font-weight:400;font-size:11px;color:var(--dim)">（点一行展开小档案）</span></div><div class="stock-list">' + t.stocks.map(stockItemHtml).join('') + '</div>';
+    } else {
+      html += '<div class="empty">暂无</div>';
     }
-
-    html += '<div class="d-sec">关联个股 <span style="font-weight:400;font-size:11px;color:var(--dim)">（列表 = 概念成分股 · 涨停/热榜优先 · 点一行展开小档案）</span></div>';
-    html += (t.stocks && t.stocks.length) ? '<div class="stock-list">' + t.stocks.map(function (s) {
-      var more = '';
-      if (s.price != null) {
-        more += '<div class="sm-row"><span class="k">现价</span>' + fmtNum(s.price) + ' · 换手 ' + (s.turn != null ? s.turn + '%' : '—') + ' · 总市值 ' + (s.cap != null ? fmtNum(s.cap, 0) + '亿' : '—') + (s.float_cap ? '（流通 ' + fmtNum(s.float_cap, 0) + '亿）' : '') + '</div>';
-        more += '<div class="sm-row"><span class="k">均线</span>MA5 ' + fmtNum(s.ma5) + ' · MA10 ' + fmtNum(s.ma10) + ' · MA20 ' + fmtNum(s.ma20) + (s.chg5 != null ? ' · 5日 ' + fmtPct(s.chg5) : '') + '</div>';
-        more += '<div class="sm-row"><span class="k">位置</span>' + esc(s.pos || '—') + (s.pos_pct != null ? '（20日区间 ' + Math.round(s.pos_pct) + '%）' : '') + ' · 安全等级 <b class="' + (s.safe === '高' ? 'up' : (s.safe === '低' ? 'down' : '')) + '">' + esc(s.safe || '—') + '</b></div>';
-      }
-      if (s.concepts) more += '<div class="sm-row"><span class="k">概念</span>' + esc(s.concepts) + '</div>';
-      if (s.main) more += '<div class="sm-row"><span class="k">主营</span>' + esc(s.main) + '</div>';
-      if (s.catalyst) more += '<div class="sm-row"><span class="k">催化</span>' + esc(s.catalyst) + '</div>';
-      return '<div class="stock-item' + (s.zt ? ' is-zt' : '') + '">' +
-        '<div class="stock-row" onclick="this.parentNode.classList.toggle(&quot;open&quot;)">' +
-        '<span class="s-name">' + esc(s.name) + '</span>' +
-        '<span class="s-code">' + esc(s.code) + '</span>' +
-        (s.tag ? '<span class="s-tag">' + esc(s.tag) + '</span>' : '') +
-        (s.pos ? '<span class="s-pos">' + esc(s.pos) + '</span>' : '') +
-        '<span class="s-pct ' + clsPct(s.pct) + '">' + fmtPct(s.pct) + '</span>' +
-        (s.price != null ? '<span class="s-caret">▾</span>' : '') + '</div>' +
-        '<div class="stock-more">' + more + '</div></div>';
-    }).join('') + '</div>' : '<div class="empty">暂无</div>';
     $('#detail').innerHTML = html;
+  }
+
+  function stockItemHtml(s) {
+    var more = '';
+    if (s.price != null) {
+      more += '<div class="sm-row"><span class="k">现价</span>' + fmtNum(s.price) + ' · 换手 ' + (s.turn != null ? s.turn + '%' : '—') + ' · 总市值 ' + (s.cap != null ? fmtNum(s.cap, 0) + '亿' : '—') + (s.float_cap ? '（流通 ' + fmtNum(s.float_cap, 0) + '亿）' : '') + '</div>';
+      more += '<div class="sm-row"><span class="k">均线</span>MA5 ' + fmtNum(s.ma5) + ' · MA10 ' + fmtNum(s.ma10) + ' · MA20 ' + fmtNum(s.ma20) + (s.chg5 != null ? ' · 5日 ' + fmtPct(s.chg5) : '') + '</div>';
+      more += '<div class="sm-row"><span class="k">位置</span>' + esc(s.pos || '—') + (s.pos_pct != null ? '（20日区间 ' + Math.round(s.pos_pct) + '%）' : '') + ' · 安全等级 <b class="' + (s.safe === '高' ? 'up' : (s.safe === '低' ? 'down' : '')) + '">' + esc(s.safe || '—') + '</b></div>';
+    }
+    if (s.concepts) more += '<div class="sm-row"><span class="k">概念</span>' + esc(s.concepts) + '</div>';
+    if (s.main) more += '<div class="sm-row"><span class="k">主营</span>' + esc(s.main) + '</div>';
+    if (s.catalyst) more += '<div class="sm-row"><span class="k">催化</span>' + esc(s.catalyst) + '</div>';
+    return '<div class="stock-item' + (s.zt ? ' is-zt' : '') + '">' +
+      '<div class="stock-row" onclick="this.parentNode.classList.toggle(&quot;open&quot;)">' +
+      '<span class="s-name">' + esc(s.name) + '</span>' +
+      '<span class="s-code">' + esc(s.code) + '</span>' +
+      (s.tag ? '<span class="s-tag">' + esc(s.tag) + '</span>' : '') +
+      (s.pos ? '<span class="s-pos">' + esc(s.pos) + '</span>' : '') +
+      '<span class="s-pct ' + clsPct(s.pct) + '">' + fmtPct(s.pct) + '</span>' +
+      (s.price != null ? '<span class="s-caret">▾</span>' : '') + '</div>' +
+      '<div class="stock-more">' + more + '</div></div>';
   }
 
   /* ---------- 底部指数条 ---------- */
