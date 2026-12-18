@@ -76,6 +76,14 @@ a:hover{text-decoration:underline;color:#fff}
 .yz-part{display:inline-block;margin-right:10px;white-space:nowrap}
 .yz-part b{color:var(--text)}
 .yz-legend{margin-top:4px;color:var(--dim);font-size:11px;line-height:1.5}
+.yz-mlist{display:flex;flex-direction:column;gap:6px}
+.yz-mitem{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#0f1725;cursor:pointer}
+.yz-mitem.open{border-color:#2b4a74;background:#13243b}
+.yz-mrow{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;font-size:13px}
+.yz-mmeta{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.5}
+.yz-mrisk{font-size:11.5px;color:#ffb84d;margin-top:1px;line-height:1.5}
+.yz-mdetail{display:none;margin-top:4px;padding-top:4px;border-top:1px dashed var(--line2);font-size:11.5px;color:var(--muted)}
+.yz-mitem.open .yz-mdetail{display:block}
 .lhb-ov{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:0 0 6px}
 .lhb-ov b{color:var(--text);font-variant-numeric:tabular-nums}
 .lhb-col2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -258,6 +266,7 @@ ol.events .n-sent{margin-left:5px}
   .right{grid-template-columns:minmax(280px,340px) minmax(0,1fr)}
 }
 @media (max-width:1000px){
+  .card-head h2{white-space:normal}
   .detail-col{display:none}
   .theme-inline{display:block;margin:4px 0 10px;padding:10px 12px 8px;background:#0d141f;border:1px solid var(--line2);border-radius:10px;max-height:calc(100vh - 150px);overflow-y:auto;box-shadow:0 0 0 1px rgba(77,163,255,.10) inset}
   .theme-inline .d-head h2{font-size:17px}
@@ -656,6 +665,17 @@ window.__PREMARKET__ = {"for_date":"2026-12-21","hot_date":"2026-12-18","hot_lab
   })();
 
   /* ---------- 游资优选（youzi 量化模型） ---------- */
+  function yzParts(x) {
+    var p = x.parts || {};
+    return '<span class="yz-part">题材 <b>' + (p['题材'] || 0) + '</b></span>' +
+      '<span class="yz-part">连板 <b>' + (p['连板'] || 0) + '</b></span>' +
+      '<span class="yz-part">热度 <b>' + (p['热度'] || 0) + '</b></span>' +
+      '<span class="yz-part">资金 <b>' + (p['资金'] || 0) + '</b></span>' +
+      '<span class="yz-part">催化 <b>' + (p['催化'] || 0) + '</b></span>' +
+      '<span class="yz-part">形态 <b>' + (p['形态'] || 0) + '</b></span>' +
+      (x.penalty ? '<span class="yz-part yz-risk">扣分 <b>' + x.penalty + '</b></span>' : '') +
+      (x.watch ? '<span class="yz-part">建仓条件 <b>' + esc(x.watch) + '</b></span>' : '');
+  }
   function renderYouzi() {
     var Y = D.youzi || null;
     var sub = document.getElementById('youzi-sub'), body = document.getElementById('youzi-body');
@@ -664,37 +684,49 @@ window.__PREMARKET__ = {"for_date":"2026-12-21","hot_date":"2026-12-18","hot_lab
     var m = Y.market || {};
     sub.textContent = (Y.date || '') + ' · 涨停 ' + (m.zt || 0) + ' · 连板 ' + (m.lianban || 0) +
       ' · 最高 ' + (m.max_lbc || 0) + ' 板 · 涨停中开板 ' + (m.zhaban || 0) + '家';
-    var h = '<table class="tbl"><thead><tr><th style="width:26px">#</th><th>股票</th><th class="num">评分</th>' +
-      '<th>题材</th><th>连板</th><th>亮点 / 风险</th></tr></thead><tbody>';
-    (Y.top || []).forEach(function (x) {
-      var p = x.parts || {};
-      h += '<tr class="yz-row" data-code="' + esc(x.code) + '">' +
-        '<td class="dim">' + x.rank + '</td>' +
-        '<td><span class="h-name">' + esc(x.name) + '</span> <span class="h-code">' + esc(x.code) + '</span></td>' +
-        '<td class="num"><span class="yz-grade ' + esc(x.grade) + '">' + esc(x.grade) + '</span> <b>' + fmtNum(x.score, 1) + '</b></td>' +
-        '<td>' + esc(x.theme) + '</td>' +
-        '<td>' + (x.tag ? '<span class="s-tag">' + esc(x.tag) + '</span>' : '<span class="dim">—</span>') + '</td>' +
-        '<td class="yz-notes">' + esc((x.notes || []).join(' · ')) +
-          ((x.risk || []).length ? ' <span class="yz-risk">⚠ ' + esc(x.risk.join(' · ')) + '</span>' : '') + '</td></tr>' +
-        '<tr class="yz-detail" style="display:none"><td colspan="6">' +
-          '<span class="yz-part">题材 <b>' + (p['题材'] || 0) + '</b></span>' +
-          '<span class="yz-part">连板 <b>' + (p['连板'] || 0) + '</b></span>' +
-          '<span class="yz-part">热度 <b>' + (p['热度'] || 0) + '</b></span>' +
-          '<span class="yz-part">资金 <b>' + (p['资金'] || 0) + '</b></span>' +
-          '<span class="yz-part">催化 <b>' + (p['催化'] || 0) + '</b></span>' +
-          '<span class="yz-part">形态 <b>' + (p['形态'] || 0) + '</b></span>' +
-          (x.penalty ? '<span class="yz-part yz-risk">扣分 <b>' + x.penalty + '</b></span>' : '') +
-          (x.watch ? '<span class="yz-part">建仓条件 <b>' + esc(x.watch) + '</b></span>' : '') +
-          '</td></tr>';
-    });
-    h += '</tbody></table>' +
-      '<div class="yz-legend">权重：题材强度 25 · 涨停/连板 20 · 同花顺 24h 热榜 15 · 资金(同花顺净额+龙虎榜+游资席位) 20 · 消息催化 10 · 技术形态(缠论/均线/位置) 10 ｜ 扣分：高位≥90% −3 · 5日>30% −3 · 炸板≥2 −4 · 流通>800亿 −3 · 换手>35% −2 ｜ S≥75 · A≥60 · B≥45</div>';
+    var top = Y.top || [];
+    var h = '';
+    if (isNarrow()) {
+      /* 手机：卡片列表（表格 6 列在窄屏会挤爆） */
+      h = '<div class="yz-mlist">' + top.map(function (x) {
+        return '<div class="yz-mitem" data-code="' + esc(x.code) + '">' +
+          '<div class="yz-mrow">' +
+            '<span class="dim">' + x.rank + '</span>' +
+            '<span class="h-name">' + esc(x.name) + '</span>' +
+            '<span class="h-code">' + esc(x.code) + '</span>' +
+            '<span class="yz-grade ' + esc(x.grade) + '">' + esc(x.grade) + '</span> <b>' + fmtNum(x.score, 1) + '</b>' +
+            (x.tag ? '<span class="s-tag">' + esc(x.tag) + '</span>' : '') +
+          '</div>' +
+          '<div class="yz-mmeta">' + esc(x.theme) + ' · ' + esc((x.notes || []).join(' · ')) + '</div>' +
+          ((x.risk || []).length ? '<div class="yz-mrisk">⚠ ' + esc(x.risk.join(' · ')) + '</div>' : '') +
+          '<div class="yz-mdetail">' + yzParts(x) + '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    } else {
+      h = '<table class="tbl"><thead><tr><th style="width:26px">#</th><th>股票</th><th class="num">评分</th>' +
+        '<th>题材</th><th>连板</th><th>亮点 / 风险</th></tr></thead><tbody>';
+      top.forEach(function (x) {
+        h += '<tr class="yz-row" data-code="' + esc(x.code) + '">' +
+          '<td class="dim">' + x.rank + '</td>' +
+          '<td><span class="h-name">' + esc(x.name) + '</span> <span class="h-code">' + esc(x.code) + '</span></td>' +
+          '<td class="num"><span class="yz-grade ' + esc(x.grade) + '">' + esc(x.grade) + '</span> <b>' + fmtNum(x.score, 1) + '</b></td>' +
+          '<td>' + esc(x.theme) + '</td>' +
+          '<td>' + (x.tag ? '<span class="s-tag">' + esc(x.tag) + '</span>' : '<span class="dim">—</span>') + '</td>' +
+          '<td class="yz-notes">' + esc((x.notes || []).join(' · ')) +
+            ((x.risk || []).length ? ' <span class="yz-risk">⚠ ' + esc(x.risk.join(' · ')) + '</span>' : '') + '</td></tr>' +
+          '<tr class="yz-detail" style="display:none"><td colspan="6">' + yzParts(x) + '</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+    h += '<div class="yz-legend">权重：题材强度 25 · 涨停/连板 20 · 同花顺 24h 热榜 15 · 资金(同花顺净额+龙虎榜+游资席位) 20 · 消息催化 10 · 技术形态(缠论/均线/位置) 10 ｜ 扣分：高位≥90% −3 · 5日>30% −3 · 炸板≥2 −4 · 流通>800亿 −3 · 换手>35% −2 ｜ S≥75 · A≥60 · B≥45</div>';
     body.innerHTML = h;
   }
   (function () {
     var body = document.getElementById('youzi-body');
     if (!body) return;
     body.addEventListener('click', function (e) {
+      var mi = e.target.closest('.yz-mitem');
+      if (mi) { mi.classList.toggle('open'); return; }
       var tr = e.target.closest('tr.yz-row'); if (!tr) return;
       var det = tr.nextElementSibling;
       if (!det || !det.classList || !det.classList.contains('yz-detail')) return;
