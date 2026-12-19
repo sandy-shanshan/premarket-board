@@ -239,9 +239,20 @@ body.sheet-open .sheet-mask{display:block}
   .card-h .rst{margin-left:0;width:100%}
   .two,.det2{grid-template-columns:1fr}
   .c-inst,.c-north,.c-amt{display:none}
-  .tlwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  .tl .c-exp{max-width:120px}
-  .tl .c-seats{min-width:130px}
+  /* 时间线在手机上改成一块块（不再横向溢出） */
+  .tlwrap{overflow-x:visible}
+  .tl{display:block;width:100%}
+  .tl thead{display:none}
+  .tl tbody{display:block}
+  .tl tr{display:block;padding:6px 2px 5px;border-bottom:1px solid var(--line)}
+  .tl td{display:inline-block;border:none;padding:0 8px 0 0;vertical-align:top}
+  .tl td.c-d{font-weight:700;white-space:nowrap}
+  .tl td.c-exp{display:block;max-width:none;padding:2px 0 0;color:var(--muted);font-size:11.5px}
+  .tl td.c-seats{display:block;min-width:0;padding:2px 0 0;white-space:normal}
+  .tl td.c-inst,.tl td.c-north,.tl td.c-amt{display:none}
+  .tl tr.r-acc{background:rgba(255,77,94,.06)}
+  .tl tr.r-sell{background:rgba(32,201,151,.06)}
+  .tl tr.r-acc td,.tl tr.r-sell td{background:transparent}
   .tl th,.tl td,.tbl th,.tbl td{padding:3px 4px}
   .rules{padding:10px 12px}
   #today-list{overflow-x:auto}
