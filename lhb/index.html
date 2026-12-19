@@ -642,25 +642,62 @@ function getMacd(Kfull){
 function bindChartPan(box){
   if (box._panBound) return;
   box._panBound = true;
+  box._ptrs = {};
   box.addEventListener('pointerdown', function(ev){
     var svg = ev.target && ev.target.closest ? ev.target.closest('svg.ksvg') : null;
     if (!svg) return;
     var r = svg.getBoundingClientRect();
+    if (ev.pointerType === 'touch'){
+      box._ptrs[ev.pointerId] = ev.clientX;
+      var ids0 = Object.keys(box._ptrs);
+      if (ids0.length >= 2){
+        var xs0 = ids0.slice(0, 2).map(function(k){ return box._ptrs[k]; });
+        var mid = (xs0[0] + xs0[1]) / 2;
+        box._pinch = { d0: Math.abs(xs0[0] - xs0[1]) || 1, win0: box._kwin || 120, start0: box._kstart || 0,
+                       frac: Math.max(0, Math.min(1, (mid - r.left) / (r.width || 1))) };
+        box._drag = null;
+        return;
+      }
+    }
     box._drag = { x0: ev.clientX, start0: box._kstart || 0, w: r.width || 1, moved: false, ptype: ev.pointerType || 'mouse' };
-    if (ev.pointerType === 'touch' && box._kShowAt) box._kShowAt(ev.clientX);   // 手机：手指按下就出十字线 + tooltip
+    if (ev.pointerType === 'touch' && box._kShowAt) box._kShowAt(ev.clientX);
   });
   box.addEventListener('click', function(ev){
     var b = ev.target && ev.target.closest ? ev.target.closest('.kbtn') : null;
     if (!b || !box._kx) return;
     if (box._justDragged && (Date.now() - box._justDragged) < 300) return;
     var kp = b.getAttribute('data-kp');
-    var win = box._kwin || 120;
-    var maxStart = Math.max(0, KDATES.length - win);
+    var nAll = KDATES.length;
+    var win = box._kwin || Math.min(120, nAll);
+    var maxStart = Math.max(0, nAll - win);
     var cur = box._kstart || 0;
-    if (kp === 'reset') drawChart(box, box._kx, maxStart);
-    else drawChart(box, box._kx, cur + (parseInt(kp, 10) || 0) * 60);
+    if (kp === 'reset'){ drawChart(box, box._kx, maxStart, win); return; }
+    if (kp === 'in' || kp === 'out'){
+      var nw = kp === 'in' ? Math.max(20, Math.round(win / 1.5)) : Math.min(nAll, Math.round(win * 1.5));
+      if (nw === win) return;
+      var endI = cur + win;
+      drawChart(box, box._kx, Math.max(0, Math.min(nAll - nw, endI - nw)), nw);
+      return;
+    }
+    drawChart(box, box._kx, cur + (parseInt(kp, 10) || 0) * 60, win);
   });
   window.addEventListener('pointermove', function(ev){
+    if (ev.pointerType === 'touch' && box._ptrs && box._ptrs[ev.pointerId] != null) box._ptrs[ev.pointerId] = ev.clientX;
+    if (box._pinch){
+      var ids = Object.keys(box._ptrs || {});
+      if (ids.length >= 2 && KDATES.length){
+        var xs = ids.map(function(k){ return box._ptrs[k]; });
+        var dpx = Math.abs(xs[0] - xs[1]) || 1;
+        var nAll2 = KDATES.length;
+        var nw2 = Math.round(box._pinch.win0 * box._pinch.d0 / dpx);
+        nw2 = Math.max(20, Math.min(nAll2, nw2));
+        var anchorIdx = box._pinch.start0 + box._pinch.frac * box._pinch.win0;
+        var ns2 = Math.round(anchorIdx - box._pinch.frac * nw2);
+        ns2 = Math.max(0, Math.min(nAll2 - nw2, ns2));
+        if (nw2 !== box._kwin || ns2 !== box._kstart) drawChart(box, box._kx, ns2, nw2);
+      }
+      return;
+    }
     var d = box._drag;
     if (!d) return;
     var dx = ev.clientX - d.x0;
@@ -674,26 +711,32 @@ function bindChartPan(box){
     if (ns !== box._kstart) drawChart(box, box._kx, ns);
   }, {passive: true});
   var onUp = function(ev){
+    if (ev && ev.pointerId != null && box._ptrs) delete box._ptrs[ev.pointerId];
+    if (box._pinch && Object.keys(box._ptrs || {}).length < 2){ box._pinch = null; box._justDragged = Date.now(); }
     if (!box._drag) return;
     var d = box._drag; box._drag = null;
     box._justDragged = d.moved ? Date.now() : 0;
-    if (d.ptype === 'touch' && box._kShowAt && ev && ev.clientX != null) box._kShowAt(ev.clientX);   // 手机抬手后 tooltip 留在那天
+    if (d.ptype === 'touch' && box._kShowAt && ev && ev.clientX != null) box._kShowAt(ev.clientX);
   };
   window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', function(){
-    if (box._drag){ box._drag = null; if (box._kHide) box._kHide(); }   // 竖向滚页被浏览器接管 → 收 tooltip
+  window.addEventListener('pointercancel', function(ev){
+    if (ev && ev.pointerId != null && box._ptrs) delete box._ptrs[ev.pointerId];
+    if (box._pinch && Object.keys(box._ptrs || {}).length < 2) box._pinch = null;
+    if (box._drag){ box._drag = null; if (box._kHide) box._kHide(); }
   });
   document.addEventListener('pointerdown', function(ev){
     if (ev.target && ev.target.closest && ev.target.closest('svg.ksvg')) return;
-    if (box._kHide) box._kHide();   // 点图表以外 → 收掉 tooltip
+    if (box._kHide) box._kHide();
   });
 }
 
-function drawChart(box, x, startIdx){
+function drawChart(box, x, startIdx, winArg){
   var Kfull = KLCACHE[x.code] || null;
   var kdAll = KDATES && KDATES.length ? KDATES : null;
   if (!Kfull || !kdAll || !Kfull.c){ box.innerHTML = '<div class="kmsg">无 K线数据</div>'; return; }
-  var WIN = Math.min(120, kdAll.length), nAll = kdAll.length;
+  var nAll = kdAll.length;
+  var WIN = (winArg == null) ? (box._kwin || Math.min(120, nAll)) : winArg;
+  WIN = Math.max(20, Math.min(nAll, Math.round(WIN)));
   var maxStart = Math.max(0, nAll - WIN);
   var start = (startIdx == null) ? maxStart : Math.max(0, Math.min(maxStart, startIdx));
   box._kstart = start; box._kx = x; box._kwin = WIN;
@@ -736,9 +779,12 @@ function drawChart(box, x, startIdx){
     '<span class="kmk"><i style="background:#3b8fe0"></i>MA5 <b class="kn">' + maLast('m5') + '</b></span>' +
     '<span class="kmk"><i style="background:#b8860b"></i>MA10 <b class="kn">' + maLast('m10') + '</b></span>' +
     '<span class="kmk"><i style="background:#d95f9e"></i>MA20 <b class="kn">' + maLast('m20') + '</b></span>' +
-    '<span class="kpan">' + (start > 0 ? '<button class="kbtn" data-kp="-1">◀ 更早</button>' : '') +
+    '<span class="kpan">' +
+    (WIN > 20 ? '<button class="kbtn" data-kp="in">＋ 放大</button>' : '') +
+    (WIN < nAll ? '<button class="kbtn" data-kp="out">－ 缩小</button>' : '') +
+    (start > 0 ? '<button class="kbtn" data-kp="-1">◀ 更早</button>' : '') +
     (!atLatest ? '<button class="kbtn kreset" data-kp="reset">回到最新 ▶</button>' : '') +
-    '<span class="khint">← 拖动图表看更早 →</span></span></div>';
+    '<span class="khint">拖动看更早 · 双指捏合 / 按钮缩放</span></span></div>';
 
   var sv = [];
   sv.push('<svg class="ksvg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(x.name) + ' K线" style="width:100%;height:auto">');
@@ -930,6 +976,16 @@ function drawChart(box, x, startIdx){
     if (ev && ev.pointerType === 'touch') return;   // 手机：抬手后 tooltip 留着，点别处才收
     hide();
   });
+  svg.addEventListener('wheel', function(ev){
+    if (!(ev.ctrlKey || ev.metaKey)) return;     // 只有 Ctrl+滚轮 / 触控板捏合才缩放，普通滚轮照常滚页面
+    ev.preventDefault();
+    var nAll3 = KDATES.length, curW = box._kwin || Math.min(120, nAll3);
+    var nw = ev.deltaY > 0 ? Math.round(curW * 1.25) : Math.round(curW / 1.25);
+    nw = Math.max(20, Math.min(nAll3, nw));
+    if (nw === curW) return;
+    var endI = (box._kstart || 0) + curW;
+    drawChart(box, box._kx, Math.max(0, Math.min(nAll3 - nw, endI - nw)), nw);
+  }, {passive: false});
   box._kShowAt = showAtX;    // 给 bindChartPan 用：手指按下 / 抬起 / 点屏幕任意处
   box._kHide = hide;
 }
@@ -943,11 +999,11 @@ function drawCardChart(card){
   if (!box) return;
   var x = findTrack(card.getAttribute('data-code'));
   if (!x) return;
-  if (KLCACHE[x.code]){ drawChart(box, x); return; }
+  if (KLCACHE[x.code]){ drawChart(box, x, box._kstart, box._kwin); return; }
   box.innerHTML = '<div class="kmsg">K线加载中…</div>';
   withKline(x.code, function(err, k){
     if (err || !k){ box.innerHTML = '<div class="kmsg">K线数据加载失败（需经 8899 或公网打开页面）</div>'; return; }
-    drawChart(box, x);
+    drawChart(box, x, box._kstart, box._kwin);
   });
 }
 function toggleCard(card){
