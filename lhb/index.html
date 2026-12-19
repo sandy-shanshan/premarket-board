@@ -31,6 +31,8 @@ a:hover{text-decoration:underline;color:#fff}
 .meta{color:var(--muted);font-size:11.5px;white-space:nowrap}
 .top-right{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
 .nav-link{color:var(--gold);border:1px solid rgba(245,185,66,.35);padding:1px 8px;border-radius:6px;white-space:nowrap;font-size:12px}
+.rbtn{color:var(--gold);border:1px solid rgba(245,185,66,.35);padding:1px 8px;border-radius:6px;white-space:nowrap;font-size:12px;background:transparent;cursor:pointer;font-family:inherit;line-height:inherit}
+.rbtn:hover{background:rgba(245,185,66,.12)}
 .search-wrap{position:relative;flex:1 1 220px;max-width:420px;min-width:150px}
 .search-input{width:100%;background:#0f1622;border:1px solid var(--line2);color:var(--text);border-radius:8px;padding:5px 10px;font-size:12.5px;font-family:inherit;outline:none}
 .search-input:focus{border-color:var(--gold)}
@@ -243,6 +245,7 @@ h3.sh{font-size:14px;margin:16px 0 6px;color:var(--gold)}
     <div id="sr" class="search-results"></div>
   </div>
   <div class="top-right">
+    <button id="refresh-btn" class="rbtn" title="重新加载最新一版（带时间戳绕过缓存）">⟳ 刷新</button>
     <a class="nav-link" href="../">← 盘前题材</a>
     <a class="nav-link" href="../chain/">产业链库</a>
   </div>
@@ -1052,6 +1055,11 @@ renderSeats();
 renderBacktest();
 renderRules();
 initSearch();
+var rb = $('#refresh-btn');
+if (rb) rb.addEventListener('click', function(){
+  rb.textContent = '⟳ 刷新中…';
+  location.replace(location.pathname + '?t=' + Date.now() + (location.hash || ''));
+});
 })();
 </script>
 </body>
