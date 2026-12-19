@@ -85,6 +85,7 @@ h3.sh{font-size:14px;margin:16px 0 6px;color:var(--gold)}
 .chip-lv-强{background:rgba(245,185,66,.18);color:var(--gold);border:1px solid rgba(245,185,66,.35)}
 .chip-lv-中{background:rgba(77,163,255,.12);color:var(--blue)}
 .chip-lv-弱{background:rgba(132,146,166,.12);color:var(--dim)}
+.lvwhy{color:var(--dim);font-size:11px;margin:0 4px 0 3px;white-space:normal}
 .chip-acc{background:var(--red-bg);color:var(--red)}
 .chip-sell2{background:var(--green-bg);color:var(--green)}
 .chip-norm{background:rgba(132,146,166,.14);color:var(--muted)}
@@ -397,7 +398,7 @@ function cardHtml(x){
     h.push('<div class="row"><span class="kv">建仓起点</span> <b class="dt">' + acc.d + '</b>' +
       ' <span class="' + clsv(acc.net) + '">净买 ' + num(acc.net) + ' 亿</span>' +
       (acc.span ? ' <span class="chip chip-span">区间榜</span>' : '') +
-      (acc.lv ? ' <span class="chip chip-lv-' + esc(acc.lv) + '" title="建仓成色 ' + acc.score + ' 分：' + esc(acc.why || '') + '">成色 ' + esc(acc.lv) + '</span>' : '') + ' ' +
+      (acc.lv ? ' <span class="chip chip-lv-' + esc(acc.lv) + '" title="建仓成色 ' + acc.score + ' 分：' + esc(acc.why || '') + '">成色 ' + esc(acc.lv) + '</span><span class="lvwhy">' + acc.score + ' 分' + (acc.why ? '：' + esc(acc.why) : '') + '</span>' : '') + ' ' +
       (acc.by || []).map(function(b){ return tagHtml(b[0]) + '<span class="' + clsv(b[1]) + '">' + num(b[1]) + '</span>'; }).join(' ') +
       '</div>');
   } else {
