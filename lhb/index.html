@@ -646,7 +646,8 @@ function bindChartPan(box){
     var svg = ev.target && ev.target.closest ? ev.target.closest('svg.ksvg') : null;
     if (!svg) return;
     var r = svg.getBoundingClientRect();
-    box._drag = { x0: ev.clientX, start0: box._kstart || 0, w: r.width || 1, moved: false };
+    box._drag = { x0: ev.clientX, start0: box._kstart || 0, w: r.width || 1, moved: false, ptype: ev.pointerType || 'mouse' };
+    if (ev.pointerType === 'touch' && box._kShowAt) box._kShowAt(ev.clientX);   // 手机：手指按下就出十字线 + tooltip
   });
   box.addEventListener('click', function(ev){
     var b = ev.target && ev.target.closest ? ev.target.closest('.kbtn') : null;
@@ -672,11 +673,20 @@ function bindChartPan(box){
     var ns = Math.max(0, Math.min(maxStart, d.start0 - db));
     if (ns !== box._kstart) drawChart(box, box._kx, ns);
   }, {passive: true});
-  var onUp = function(){
-    if (box._drag){ var m = box._drag.moved; box._drag = null; box._justDragged = m ? Date.now() : 0; }
+  var onUp = function(ev){
+    if (!box._drag) return;
+    var d = box._drag; box._drag = null;
+    box._justDragged = d.moved ? Date.now() : 0;
+    if (d.ptype === 'touch' && box._kShowAt && ev && ev.clientX != null) box._kShowAt(ev.clientX);   // 手机抬手后 tooltip 留在那天
   };
   window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onUp);
+  window.addEventListener('pointercancel', function(){
+    if (box._drag){ box._drag = null; if (box._kHide) box._kHide(); }   // 竖向滚页被浏览器接管 → 收 tooltip
+  });
+  document.addEventListener('pointerdown', function(ev){
+    if (ev.target && ev.target.closest && ev.target.closest('svg.ksvg')) return;
+    if (box._kHide) box._kHide();   // 点图表以外 → 收掉 tooltip
+  });
 }
 
 function drawChart(box, x, startIdx){
@@ -905,15 +915,23 @@ function drawChart(box, x, startIdx){
     tip.style.left = lf + 'px'; tip.style.top = tp + 'px';
   }
   function hide(){ gx.style.display = 'none'; tip.style.display = 'none'; curI = -1; }
-  svg.addEventListener('pointermove', function(ev){
-    if (box._drag) return;
+  function showAtX(cx){
     var r = svg.getBoundingClientRect();
-    var xv = (ev.clientX - r.left) * (W / r.width);
+    var xv = (cx - r.left) * (W / r.width);
     var i = Math.floor((xv - PADL) / step);
     if (i < 0) i = 0; if (i > n - 1) i = n - 1;
     if (i !== curI) show(i);
+  }
+  svg.addEventListener('pointermove', function(ev){
+    if (box._drag && box._drag.moved) return;   // 拖动翻页时不显示（拖动前 + 手指按着没拖 = 显示）
+    showAtX(ev.clientX);
   });
-  svg.addEventListener('pointerleave', hide);
+  svg.addEventListener('pointerleave', function(ev){
+    if (ev && ev.pointerType === 'touch') return;   // 手机：抬手后 tooltip 留着，点别处才收
+    hide();
+  });
+  box._kShowAt = showAtX;    // 给 bindChartPan 用：手指按下 / 抬起 / 点屏幕任意处
+  box._kHide = hide;
 }
 
 function findTrack(code){
