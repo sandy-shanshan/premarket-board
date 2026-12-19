@@ -438,9 +438,10 @@ function withKline(cb){
   if (KL_loading) return;
   KL_loading = true;
   var paths = ['kline.json', 'lhb/kline.json'], pi = 0;
+  var kver = String(D.meta.generated_at || D.meta.date).replace(/[^0-9]/g, '');
   function tryPath(i){
     if (i >= paths.length) return Promise.reject(new Error('kline load failed'));
-    return fetch(paths[i] + '?v=' + encodeURIComponent(D.meta.date)).then(function(r){
+    return fetch(paths[i] + '?v=' + kver).then(function(r){
       if (!r.ok) throw new Error('http ' + r.status);
       return r.json();
     }).catch(function(){ return tryPath(i + 1); });
