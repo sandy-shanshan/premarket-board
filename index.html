@@ -418,6 +418,8 @@ window.__PREMARKET__ = {"for_date":"2026-12-21","hot_date":"2026-12-18","hot_lab
   if (!S['同花顺概念(快照)'] && !S['同花顺概念(现场)']) warns.push('同花顺概念未取到 → 题材无板块涨幅/资金');
   $('#top-right').innerHTML =
     '<a href="chain/" style="color:var(--gold);border:1px solid rgba(245,185,66,.35);padding:1px 8px;border-radius:6px;white-space:nowrap">产业链库 →</a>' +
+    '<a href="lhb/" style="color:var(--gold);border:1px solid rgba(245,185,66,.35);padding:1px 8px;border-radius:6px;white-space:nowrap">龙虎榜追踪 →</a>' +
+    '<a href="javascript:void(0)" onclick="location.replace(location.pathname+\'?t=\'+Date.now()+(location.hash||\'\'))" style="color:#9fd0ff;border:1px solid var(--line2);padding:1px 8px;border-radius:6px;white-space:nowrap">↻ 刷新</a>' +
     '<span class="src">数据源 同花顺 · 新浪 · 腾讯</span>' +
     warns.map(function (w) { return '<span class="warn">' + esc(w) + '</span>'; }).join('');
 
@@ -1061,12 +1063,13 @@ window.__PREMARKET__ = {"for_date":"2026-12-21","hot_date":"2026-12-18","hot_lab
       return (m >= 570 && m <= 695) || (m >= 775 && m <= 905);   /* 9:30–11:35 / 12:55–15:05 */
     } catch (e) { return true; }
   }
-  if (inTradingWindow()) {
+  (function () {
+    var ms = inTradingWindow() ? 60000 : 600000;   /* 交易时段 60 秒；非交易时段 10 分钟（也自动刷，防旧页面挂着） */
     setTimeout(function () {
       try { sessionStorage.setItem('pm_scrollY', String(window.scrollY)); } catch (e) {}
       location.replace(location.pathname + '?t=' + Date.now() + (location.hash || ''));
-    }, 60000);
-  }
+    }, ms);
+  })();
 })();
 </script>
 </body>
