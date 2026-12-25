@@ -68,6 +68,14 @@ a:hover{color:#fff}
 .qbox:focus{border-color:var(--blue)}
 .hint{color:var(--dim);font-size:11.5px}
 
+/* 控制条（12-26 改）：板块概念 + 个股 的 tab/搜索 合到一条 → 吸顶不动（sticky） */
+.ctrlbar{position:sticky;top:var(--top-h,44px);z-index:35;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 12px;
+  box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.cg{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.cg-name{font-weight:700;font-size:13px;letter-spacing:.3px;white-space:nowrap}
+#board-card,#stock-card{scroll-margin-top:calc(var(--top-h,44px) + var(--ctrl-h,56px) + 8px)}
+
 /* 表 */
 .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px}
 table.tbl{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
@@ -100,6 +108,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
   .ic-price{font-size:19px}
   .qbox{flex:1 1 120px;width:auto;min-width:100px}
   .wrap{padding:8px 8px 30px}
+  .ctrlbar{gap:4px 10px;padding:5px 8px}
+  .cg-name{font-size:12px}
+  .tabs button{padding:2px 7px;font-size:11.5px}
+  .ctrlbar .count{display:none}   /* 手机：隐藏 共N个/只 让控制条少占一行 */
 }
 </style>
 </head>
@@ -126,16 +138,28 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
     <div class="mkt-line" id="mkt-line"></div>
   </section>
 
-  <section class="card" id="board-card">
-    <div class="card-head">
-      <h2>板块概念</h2>
+  <!-- 控制条：板块概念 + 个股 的 tab / 搜索 合在一起，sticky 吸顶（12-26 珊珊：把看个股的地方挪上来 + 吸顶不动） -->
+  <div class="ctrlbar" id="ctrlbar">
+    <div class="cg">
+      <span class="cg-name">板块概念</span>
       <div class="tabs" id="board-tabs">
         <button type="button" data-k="concepts" class="on">概念</button>
         <button type="button" data-k="industries">行业</button>
       </div>
       <input class="qbox" id="board-q" type="text" placeholder="搜板块名…" autocomplete="off"/>
       <span class="count" id="board-count"></span>
-      <span class="spacer"></span>
+    </div>
+    <div class="cg">
+      <span class="cg-name">个股</span>
+      <div class="tabs" id="stock-tabs"></div>
+      <input class="qbox" id="stock-q" type="text" placeholder="搜 名称 / 代码…" autocomplete="off"/>
+      <span class="count" id="stock-count"></span>
+    </div>
+  </div>
+
+  <section class="card" id="board-card">
+    <div class="card-head">
+      <h2>板块概念</h2>
       <span class="hint">点表头排序 · 热度=热榜按标签 √n 分摊自算（概念）· 榜#N=同花顺板块热榜</span>
     </div>
     <div class="tbl-wrap"><table class="tbl" id="board-table"></table></div>
@@ -144,10 +168,6 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
   <section class="card" id="stock-card">
     <div class="card-head">
       <h2>个股</h2>
-      <div class="tabs" id="stock-tabs"></div>
-      <input class="qbox" id="stock-q" type="text" placeholder="搜 名称 / 代码…" autocomplete="off"/>
-      <span class="count" id="stock-count"></span>
-      <span class="spacer"></span>
       <span class="hint">资金 = 同花顺口径（流入/流出/净额，亿）· 热度 = 同花顺 24h 热榜</span>
     </div>
     <div class="tbl-wrap"><table class="tbl" id="stock-table"></table></div>
@@ -182,6 +202,22 @@ window.__REVIEW_DATA__ = {"date":"2026-12-25","generated_at":"2026-12-25 23:52",
       return (x > y ? 1 : -1) * dir;
     });
   }
+  function scrollToCard(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    try { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(true); }
+  }
+  var _stkTimer = null;
+  function syncSticky() {   /* 吸顶偏移：--top-h = 顶栏高，--ctrl-h = 控制条高 */
+    try {
+      var th = (document.querySelector('.top') || {}).offsetHeight || 0;
+      var cb = document.getElementById('ctrlbar');
+      var ch = (cb && cb.offsetHeight) || 0;
+      document.documentElement.style.setProperty('--top-h', th + 'px');
+      document.documentElement.style.setProperty('--ctrl-h', ch + 'px');
+    } catch (e) {}
+  }
+  window.addEventListener('resize', function () { clearTimeout(_stkTimer); _stkTimer = setTimeout(syncSticky, 100); });
 
   /* ---------- 大盘 ---------- */
   $('#date-badge').textContent = D.date || '';
@@ -257,6 +293,7 @@ window.__REVIEW_DATA__ = {"date":"2026-12-25","generated_at":"2026-12-25 23:52",
     bState.k = 'flow'; bState.dir = -1;
     var bs = this.querySelectorAll('button'); for (var i = 0; i < bs.length; i++) bs[i].className = bs[i] === b ? 'on' : '';
     renderBoard();
+    scrollToCard('board-card');
   });
   $('#board-q').addEventListener('input', function () { bState.q = this.value || ''; renderBoard(); });
   document.getElementById('board-table').addEventListener('click', function (e) {
@@ -335,6 +372,7 @@ window.__REVIEW_DATA__ = {"date":"2026-12-25","generated_at":"2026-12-25 23:52",
     var t = tabDef(b.getAttribute('data-id'));
     sState.tab = t.id; sState.k = t.k; sState.dir = t.dir; sState.all = false;
     renderStockTabs(); renderStocks();
+    scrollToCard('stock-card');
   });
   $('#stock-q').addEventListener('input', function () { sState.q = this.value || ''; sState.all = false; renderStocks(); });
   document.getElementById('stock-table').addEventListener('click', function (e) {
@@ -356,6 +394,8 @@ window.__REVIEW_DATA__ = {"date":"2026-12-25","generated_at":"2026-12-25 23:52",
   renderBoard();
   renderStockTabs();
   renderStocks();
+  syncSticky();
+  window.addEventListener('load', syncSticky);
 })();
 </script>
 </body>
