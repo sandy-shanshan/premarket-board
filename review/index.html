@@ -76,6 +76,16 @@ a:hover{color:#fff}
 .cg-name{font-weight:700;font-size:13px;letter-spacing:.3px;white-space:nowrap}
 #board-card,#stock-card{scroll-margin-top:calc(var(--top-h,44px) + var(--ctrl-h,56px) + 8px)}
 
+/* 表头吸顶（12-26）：卡片标题条 CSS sticky；表头行用 JS 跟随副本 .tbl-float
+   （.tbl-wrap 有 overflow-x:auto，里面的 th{position:sticky} 只能吸在滚动容器上，吸不到视口） */
+.card-head.sticky-head{position:sticky;top:calc(var(--top-h,44px) + var(--ctrl-h,56px));z-index:34;
+  background:var(--panel);margin:-10px -12px 0;padding:10px 12px 8px;border-radius:10px 10px 0 0}
+.card-head.sticky-head.stuck{box-shadow:0 1px 0 var(--line)}
+.tbl-float{position:fixed;z-index:33;display:none;overflow:hidden;background:#101a2a;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.tbl-float.on{display:block}
+.tbl-float table.tbl{table-layout:fixed;border-collapse:collapse}
+.tbl-float th{position:static;top:auto}
+
 /* 表 */
 .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px}
 table.tbl{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
@@ -158,7 +168,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
   </div>
 
   <section class="card" id="board-card">
-    <div class="card-head">
+    <div class="card-head sticky-head">
       <h2>板块概念</h2>
       <span class="hint">点表头排序 · 热度=热榜按标签 √n 分摊自算（概念）· 榜#N=同花顺板块热榜</span>
     </div>
@@ -166,13 +176,17 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
   </section>
 
   <section class="card" id="stock-card">
-    <div class="card-head">
+    <div class="card-head sticky-head">
       <h2>个股</h2>
       <span class="hint">资金 = 同花顺口径（流入/流出/净额，亿）· 热度 = 同花顺 24h 热榜</span>
     </div>
     <div class="tbl-wrap"><table class="tbl" id="stock-table"></table></div>
     <div id="stock-more"></div>
   </section>
+
+  <!-- 表头吸顶跟随副本（12-26）：滚动时由 updateFloats() 定位/显隐 -->
+  <div class="tbl-float" id="board-float"><table class="tbl" id="board-float-table"></table></div>
+  <div class="tbl-float" id="stock-float"><table class="tbl" id="stock-float-table"></table></div>
 
   <div class="foot" id="foot"></div>
 </main>
@@ -207,6 +221,56 @@ window.__REVIEW_DATA__ = {"date":"2026-12-25","generated_at":"2026-12-26 21:35",
     if (!el) return;
     try { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(true); }
   }
+  /* ---------- 表头吸顶（12-26）：卡片标题条 CSS sticky + 表头行跟随副本 ----------
+     .tbl-wrap 有 overflow-x:auto → 里面的 th{position:sticky} 只吸在滚动容器上，吸不到视口；
+     所以滚到表头出屏时，把 thead 克隆到 fixed 的 .tbl-float，钉在 sticky 标题条下沿，横向跟 scrollLeft 走。 */
+  var FLOATS = [
+    { card: 'board-card', table: 'board-table', float: 'board-float', ftable: 'board-float-table' },
+    { card: 'stock-card', table: 'stock-table', float: 'stock-float', ftable: 'stock-float-table' }
+  ];
+  var _flRaf = 0;
+  function buildFloat(f) {
+    var tbl = document.getElementById(f.table), ft = document.getElementById(f.ftable);
+    var thead = tbl.querySelector('thead');
+    if (!thead || !thead.rows.length) { ft.innerHTML = ''; return; }
+    var ths = thead.rows[0].cells, cols = '', cells = '';
+    for (var i = 0; i < ths.length; i++) {
+      cols += '<col style="width:' + ths[i].getBoundingClientRect().width + 'px">';
+      cells += ths[i].outerHTML;
+    }
+    ft.style.width = tbl.getBoundingClientRect().width + 'px';
+    ft.innerHTML = '<colgroup>' + cols + '</colgroup><thead><tr>' + cells + '</tr></thead>';
+  }
+  function updateFloats() {
+    var cs = getComputedStyle(document.documentElement);
+    var minTop = (parseFloat(cs.getPropertyValue('--top-h')) || 0) + (parseFloat(cs.getPropertyValue('--ctrl-h')) || 0);
+    for (var i = 0; i < FLOATS.length; i++) {
+      var f = FLOATS[i], card = document.getElementById(f.card), tbl = document.getElementById(f.table), fl = document.getElementById(f.float);
+      var thead = tbl.querySelector('thead'), head = card.querySelector('.card-head');
+      if (!thead || !head || !thead.rows.length) { fl.classList.remove('on'); continue; }
+      var wrap = tbl.parentNode;   /* .tbl-wrap */
+      var hr = head.getBoundingClientRect();
+      head.classList.toggle('stuck', hr.top <= minTop + 0.5);
+      var tr = thead.getBoundingClientRect(), br = tbl.getBoundingClientRect();
+      if (!(tr.bottom <= hr.bottom + 0.5 && br.bottom > hr.bottom + 48)) { fl.classList.remove('on'); continue; }
+      fl.style.left = (wrap.getBoundingClientRect().left + wrap.clientLeft) + 'px';
+      fl.style.top = hr.bottom + 'px';
+      fl.style.width = wrap.clientWidth + 'px';
+      document.getElementById(f.ftable).style.transform = 'translateX(' + (-wrap.scrollLeft) + 'px)';
+      fl.classList.add('on');
+    }
+  }
+  function buildAllFloats() { for (var i = 0; i < FLOATS.length; i++) buildFloat(FLOATS[i]); }
+  function scheduleFloats() {
+    if (_flRaf) return;
+    _flRaf = requestAnimationFrame(function () { _flRaf = 0; updateFloats(); });
+  }
+  window.addEventListener('scroll', scheduleFloats, { passive: true });
+  (function () {
+    var ws = document.querySelectorAll('.tbl-wrap');
+    for (var i = 0; i < ws.length; i++) ws[i].addEventListener('scroll', scheduleFloats, { passive: true });
+  })();
+
   var _stkTimer = null;
   function syncSticky() {   /* 吸顶偏移：--top-h = 顶栏高，--ctrl-h = 控制条高 */
     try {
@@ -216,6 +280,8 @@ window.__REVIEW_DATA__ = {"date":"2026-12-25","generated_at":"2026-12-26 21:35",
       document.documentElement.style.setProperty('--top-h', th + 'px');
       document.documentElement.style.setProperty('--ctrl-h', ch + 'px');
     } catch (e) {}
+    buildAllFloats();   /* 宽度/换行变了（resize / 手机控制条变高）→ 重量列宽 */
+    updateFloats();
   }
   window.addEventListener('resize', function () { clearTimeout(_stkTimer); _stkTimer = setTimeout(syncSticky, 100); });
 
@@ -285,6 +351,7 @@ window.__REVIEW_DATA__ = {"date":"2026-12-25","generated_at":"2026-12-26 21:35",
     }).join('');
     $('#board-table').innerHTML = head + '<tbody>' + body + '</tbody>';
     $('#board-count').textContent = '共 ' + rows.length + ' 个' + (bState.q ? '（已筛选）' : '');
+    buildFloat(FLOATS[0]); updateFloats();
   }
   document.getElementById('board-tabs').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('button[data-k]') : null;
@@ -296,13 +363,15 @@ window.__REVIEW_DATA__ = {"date":"2026-12-25","generated_at":"2026-12-26 21:35",
     scrollToCard('board-card');
   });
   $('#board-q').addEventListener('input', function () { bState.q = this.value || ''; renderBoard(); });
-  document.getElementById('board-table').addEventListener('click', function (e) {
+  function boardHeadClick(e) {
     var th = e.target.closest ? e.target.closest('th[data-k]') : null;
     if (!th) return;
     var k = th.getAttribute('data-k');
     if (bState.k === k) bState.dir = -bState.dir; else { bState.k = k; bState.dir = (k === 'leader' || k === 'name') ? 1 : -1; }
     renderBoard();
-  });
+  }
+  document.getElementById('board-table').addEventListener('click', boardHeadClick);
+  document.getElementById('board-float-table').addEventListener('click', boardHeadClick);  /* 吸顶副本表头也能点排序 */
 
   /* ---------- 个股 ---------- */
   var S_COLS = [
@@ -365,6 +434,7 @@ window.__REVIEW_DATA__ = {"date":"2026-12-25","generated_at":"2026-12-26 21:35",
     $('#stock-more').innerHTML = (rows.length > S_LIMIT && !sState.all)
       ? '<button type="button" class="more-btn" id="stock-more-btn">展开全部 ' + rows.length + ' 只</button>'
       : (sState.all && rows.length > S_LIMIT ? '<button type="button" class="more-btn" id="stock-more-btn">收起</button>' : '');
+    buildFloat(FLOATS[1]); updateFloats();
   }
   document.getElementById('stock-tabs').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('button[data-id]') : null;
@@ -375,13 +445,15 @@ window.__REVIEW_DATA__ = {"date":"2026-12-25","generated_at":"2026-12-26 21:35",
     scrollToCard('stock-card');
   });
   $('#stock-q').addEventListener('input', function () { sState.q = this.value || ''; sState.all = false; renderStocks(); });
-  document.getElementById('stock-table').addEventListener('click', function (e) {
+  function stockHeadClick(e) {
     var th = e.target.closest ? e.target.closest('th[data-k]') : null;
     if (!th) return;
     var k = th.getAttribute('data-k');
     if (sState.k === k) sState.dir = -sState.dir; else { sState.k = k; sState.dir = (k === 'name') ? 1 : -1; }
     sState.all = false; renderStocks();
-  });
+  }
+  document.getElementById('stock-table').addEventListener('click', stockHeadClick);
+  document.getElementById('stock-float-table').addEventListener('click', stockHeadClick);  /* 吸顶副本表头也能点排序 */
   document.getElementById('stock-more').addEventListener('click', function (e) {
     if (!e.target.closest || !e.target.closest('#stock-more-btn')) return;
     sState.all = !sState.all; renderStocks();
